@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SourceType {
+  YOUTUBE
+  UPLOAD
+}
+
+enum ProjectStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  ERROR
+}
+
+enum TaskStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  ERROR
+  CANCELLED
+}
+
+enum ProcessingMode {
+  FAST
+  BALANCED
+  THOROUGH
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  name          String?
+  password      String
+  image         String?
+  emailVerified Boolean  @default(false)
+  isAdmin       Boolean  @default(false)
+  plan                String   @default("free")
+  subscriptionStatus  String?
+  stripeCustomerId    String?
+  stripeSubscriptionId String?
+  billingPeriodStart  DateTime?
+  billingPeriodEnd    DateTime?
+  trialEndsAt         DateTime?
+  notifyOnCompletion  Boolean  @default(true)
+  projects  Project[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Project {
+  id          String       @id @default(uuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  title       String
+  sourceUrl   String?
+  sourceType  SourceType
+  videoPath   String?
+  srtPath     String?
+  duration    Int?
+  status      ProjectStatus @default(PENDING)
+  tasks       Task[]
+  clips       Clip[]
+  collections Collection[]
+  transcript  Transcript?
+  sources     Source[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Task {
+  id              String         @id @default(uuid())
+  projectId       String
+  project         Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  status          TaskStatus     @default(QUEUED)
+  processingMode  ProcessingMode @default(FAST)
+  currentStep     String?
+  progress        Int            @default(0)
+  fontFamily      String?
+  fontSize        Int?
+  fontColor       String?
+  captionTemplate String?
+  includeBroll    Boolean        @default(false)
+  errorCode       String?
+  errorMessage    String?
+  cacheKey        String?
+  cacheHit        Boolean        @default(false)
+  stageTimings    Json?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  completionNotificationSentAt DateTime?
+  createdAt       DateTime       @default(now())
+}
+
+model Transcript {
+  id         String  @id @default(uuid())
+  projectId  String  @unique
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  text       String
+  words      Json
+  utterances Json
+  cacheKey   String? @unique
+  createdAt  DateTime @default(now())
+}
+
+model Clip {
+  id                String           @id @default(uuid())
+  projectId         String
+  project           Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  taskId            String?
+  title             String
+  text              String?
+  startTime         Float
+  endTime           Float
+  duration          Float
+  filePath          String?
+  thumbnailPath     String?
+  hookScore         Int?
+  engagementScore   Int?
+  valueScore        Int?
+  shareabilityScore Int?
+  totalScore        Int?
+  hookType          String?
+  relevanceScore    Float?
+  reasoning         String?
+  clipOrder         Int              @default(0)
+  sortOrder         Int              @default(0)
+  collections       CollectionClip[]
+  createdAt         DateTime         @default(now())
+}
+
+model Collection {
+  id        String           @id @default(uuid())
+  projectId String
+  project   Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  summary   String?
+  category  String?
+  sortOrder Int              @default(0)
+  clips     CollectionClip[]
+  createdAt DateTime         @default(now())
+}
+
+model CollectionClip {
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  clipId       String
+  clip         Clip       @relation(fields: [clipId], references: [id], onDelete: Cascade)
+  sortOrder    Int        @default(0)
+  @@id([collectionId, clipId])
+}
+
+model Source {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type      String
+  title     String?
+  url       String?
+  filePath  String?
+  createdAt DateTime @default(now())
+}
+
+model Feedback {
+  id        String   @id @default(uuid())
+  userId    String?
+  category  String
+  message   String
+  createdAt DateTime @default(now())
+}
+
+model ProcessingCache {
+  id        String    @id @default(uuid())
+  cacheKey  String    @unique
+  cacheType String
+  data      Json
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+}
